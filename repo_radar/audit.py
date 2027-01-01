@@ -66,13 +66,18 @@ def _exists_any(root: Path, names: Iterable[str]) -> Path | None:
 
 
 def _visible_files(root: Path) -> Iterable[Path]:
-    for path in root.rglob("*"):
-        if not path.is_file():
-            continue
-        relative_parts = path.relative_to(root).parts
-        if any(part in IGNORED_DIRECTORIES for part in relative_parts):
-            continue
-        yield path
+    pending = [root]
+    while pending:
+        directory = pending.pop()
+        # Use pathlib for each directory scan, but never enter directories
+        # whose contents cannot affect the audit.
+        for path in directory.glob("*"):
+            if path.name in IGNORED_DIRECTORIES:
+                continue
+            if path.is_file():
+                yield path
+            elif not path.is_symlink() and path.is_dir():
+                pending.append(path)
 
 
 def _check(
